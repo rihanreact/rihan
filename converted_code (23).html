@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Omni-AI Chat Tool</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc;
+        }
+
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 6px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #e2e8f0;
+            border-radius: 10px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+            background: #cbd5e1;
+        }
+
+        .loader {
+            border: 2px solid #f3f3f3;
+            border-top: 2px solid #4f46e5;
+            border-radius: 50%;
+            width: 16px;
+            height: 16px;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .chat-bubble-ai {
+            border-top-left-radius: 2px;
+        }
+        .chat-bubble-user {
+            border-top-right-radius: 2px;
+        }
+    </style>
+</head>
+<body class="h-screen flex overflow-hidden">
+
+    <!-- Sidebar -->
+    <aside class="w-72 bg-white border-r border-slate-200 hidden md:flex flex-col">
+        <div class="p-6 border-b border-slate-100 flex items-center justify-between">
+            <div class="flex items-center gap-2 font-bold text-indigo-600 text-xl">
+                <i class="fas fa-wand-magic-sparkles"></i>
+                <span>Omni-AI</span>
+            </div>
+            <button id="new-chat-btn" class="p-2 hover:bg-slate-100 rounded-lg text-slate-500 transition-colors">
+                <i class="fas fa-plus"></i>
+            </button>
+        </div>
+        
+        <div class="flex-1 overflow-y-auto p-4 custom-scrollbar" id="history-container">
+            <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider px-2 mb-4">History</p>
+            <div id="history-list" class="space-y-2">
+                <!-- History items injected here -->
+            </div>
+        </div>
+
+        <div class="p-4 border-t border-slate-100">
+            <button class="flex items-center gap-3 w-full p-3 hover:bg-slate-100 rounded-xl text-slate-600 transition-colors text-sm font-medium">
+                <i class="fas fa-cog"></i>
+                <span>Settings</span>
+            </button>
+        </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="flex-1 flex flex-col bg-white relative">
+        <!-- Header -->
+        <header class="h-16 border-b border-slate-100 flex items-center justify-between px-6 bg-white/80 backdrop-blur-md sticky top-0 z-10">
+            <div class="flex bg-slate-100 p-1 rounded-xl">
+                <button onclick="setMode('chat')" id="btn-chat" class="mode-btn px-4 py-1.5 rounded-lg text-sm font-medium transition-all bg-white shadow-sm text-indigo-600">Chat</button>
+                <button onclick="setMode('image')" id="btn-image" class="mode-btn px-4 py-1.5 rounded-lg text-sm font-medium transition-all text-slate-500 hover:text-slate-700">Vision</button>
+                <button onclick="setMode('speech')" id="btn-speech" class="mode-btn px-4 py-1.5 rounded-lg text-sm font-medium transition-all text-slate-500 hover:text-slate-700">Voice</button>
+            </div>
+            <div class="flex items-center gap-4">
+                <div class="w-8 h-8 rounded-full bg-indigo-100 flex items-center justify-center text-indigo-600">
+                    <i class="fas fa-user text-sm"></i>
+                </div>
+            </div>
+        </header>
+
+        <!-- Messages Area -->
+        <div id="chat-window" class="flex-1 overflow-y-auto p-4 md:p-8 space-y-6 custom-scrollbar">
+            <!-- Initial Empty State -->
+            <div id="empty-state" class="h-full flex flex-col items-center justify-center text-center max-w-md mx-auto space-y-4">
+                <div class="w-16 h-16 bg-indigo-50 text-indigo-600 rounded-3xl flex items-center justify-center mb-2">
+                    <i class="fas fa-sparkles fa-2x"></i>
+                </div>
+                <h1 class="text-2xl font-bold text-slate-800">What can I help you build?</h1>
+                <p class="text-slate-500">Generate code, create stunning visuals, or listen to natural voice replies.</p>
+                <div class="grid grid-cols-2 gap-3 w-full pt-4">
+                    <button onclick="quickPrompt('Write a professional email...')" class="p-4 text-xs text-left border border-slate-200 rounded-xl hover:border-indigo-300 transition-colors">"Write an email..."</button>
+                    <button onclick="quickPrompt('Cyberpunk city at night, 4k...')" class="p-4 text-xs text-left border border-slate-200 rounded-xl hover:border-indigo-300 transition-colors">"Create a 4k image..."</button>
+                </div>
+            </div>
+            <div id="messages-container" class="space-y-6"></div>
+        </div>
+
+        <!-- Input Bar -->
+        <div class="p-4 md:p-6 bg-white border-t border-slate-100">
+            <form id="chat-form" class="max-w-4xl mx-auto relative group">
+                <div class="flex items-center bg-slate-50 border border-slate-200 rounded-2xl p-2 transition-all focus-within:border-indigo-400 focus-within:shadow-lg focus-within:shadow-indigo-50">
+                    <div class="flex px-2 border-r border-slate-200 mr-2 gap-1">
+                        <button type="button" onclick="setMode('image')" class="p-2 rounded-lg text-slate-400 hover:text-indigo-600 transition-colors">
+                            <i class="fas fa-image"></i>
+                        </button>
+                        <button type="button" onclick="setMode('speech')" class="p-2 rounded-lg text-slate-400 hover:text-indigo-600 transition-colors">
+                            <i class="fas fa-microphone"></i>
+                        </button>
+                    </div>
+                    
+                    <input 
+                        type="text" 
+                        id="user-input"
+                        placeholder="Type a message..."
+                        class="flex-1 bg-transparent border-none focus:outline-none text-slate-800 placeholder:text-slate-400 text-sm py-2 px-2"
+                        required
+                    >
+
+                    <button 
+                        type="submit"
+                        id="send-btn"
+                        class="bg-indigo-600 text-white p-2.5 rounded-xl hover:bg-indigo-700 transition-all active:scale-95 disabled:opacity-50"
+                    >
+                        <i class="fas fa-paper-plane"></i>
+                    </button>
+                </div>
+            </form>
+            <p class="text-[10px] text-center text-slate-400 mt-3">Omni-AI uses advanced models. Verify important information.</p>
+        </div>
+    </main>
+
+    <script>
+        const apiKey = ""; // API Key injected at runtime
+        let currentMode = 'chat';
+        let messages = [];
+        let history = [];
+        let isLoading = false;
+
+        const chatForm = document.getElementById('chat-form');
+        const userInput = document.getElementById('user-input');
+        const messagesContainer = document.getElementById('messages-container');
+        const emptyState = document.getElementById('empty-state');
+        const chatWindow = document.getElementById('chat-window');
+        const historyList = document.getElementById('history-list');
+
+        function setMode(mode) {
+            currentMode = mode;
+            const buttons = document.querySelectorAll('.mode-btn');
+            buttons.forEach(btn => {
+                btn.classList.remove('bg-white', 'shadow-sm', 'text-indigo-600');
+                btn.classList.add('text-slate-500');
+            });
+
+            const activeBtn = document.getElementById(`btn-${mode}`);
+            activeBtn.classList.remove('text-slate-500');
+            activeBtn.classList.add('bg-white', 'shadow-sm', 'text-indigo-600');
+
+            userInput.placeholder = mode === 'chat' ? "Type a message..." : 
+                                  mode === 'image' ? "Describe the image..." : "Text to speak...";
+        }
+
+        function quickPrompt(text) {
+            userInput.value = text;
+            chatForm.dispatchEvent(new Event('submit'));
+        }
+
+        async function fetchWithRetry(url, options, retries = 5, backoff = 1000) {
+            for (let i = 0; i < retries; i++) {
+                try {
+                    const response = await fetch(url, options);
+                    if (!response.ok) throw new Error(`Status: ${response.status}`);
+                    return await response.json();
+                } catch (err) {
+                    if (i === retries - 1) throw err;
+                    await new Promise(r => setTimeout(r, backoff * Math.pow(2, i)));
+                }
+            }
+        }
+
+        async function handleChat(prompt) {
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+            const data = await fetchWithRetry(url, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    contents: [{ parts: [{ text: prompt }] }],
+                    systemInstruction: { parts: [{ text: "You are Omni-AI. Be helpful and concise." }] }
+                })
+            });
+            return data.candidates[0].content.parts[0].text;
+        }
+
+        async function handleImage(prompt) {
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/imagen-4.0-generate-001:predict?key=${apiKey}`;
+            const data = await fetchWithRetry(url, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    instances: { prompt: prompt },
+                    parameters: { sampleCount: 1 }
+                })
+            });
+            return `data:image/png;base64,${data.predictions[0].bytesBase64Encoded}`;
+        }
+
+        async function handleTTS(prompt) {
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${apiKey}`;
+            const data = await fetchWithRetry(url, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    contents: [{ parts: [{ text: prompt }] }],
+                    generationConfig: {
+                        responseModalities: ["AUDIO"],
+                        speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: "Kore" } } }
+                    }
+                })
+            });
+            const pcm = data.candidates[0].content.parts[0].inlineData.data;
+            return await pcmToWav(pcm, 24000);
+        }
+
+        async function pcmToWav(base64Pcm, sampleRate) {
+            const binaryString = atob(base64Pcm);
+            const bytes = new Uint8Array(binaryString.length);
+            for (let i = 0; i < binaryString.length; i++) bytes[i] = binaryString.charCodeAt(i);
+            
+            const wavHeader = new ArrayBuffer(44);
+            const view = new DataView(wavHeader);
+            const writeString = (offset, s) => { for (let i = 0; i < s.length; i++) view.setUint8(offset + i, s.charCodeAt(i)); };
+
+            writeString(0, 'RIFF');
+            view.setUint32(4, 36 + bytes.length, true);
+            writeString(8, 'WAVE');
+            writeString(12, 'fmt ');
+            view.setUint32(16, 16, true);
+            view.setUint16(20, 1, true);
+            view.setUint16(22, 1, true);
+            view.setUint32(24, sampleRate, true);
+            view.setUint32(28, sampleRate * 2, true);
+            view.setUint16(32, 2, true);
+            view.setUint16(34, 16, true);
+            writeString(36, 'data');
+            view.setUint32(40, bytes.length, true);
+
+            return URL.createObjectURL(new Blob([wavHeader, bytes], { type: 'audio/wav' }));
+        }
+
+        function renderMessage(role, content, type = 'text') {
+            const isUser = role === 'user';
+            const div = document.createElement('div');
+            div.className = `flex gap-4 ${isUser ? 'flex-row-reverse' : ''}`;
+            
+            let contentHtml = '';
+            if (type === 'text') {
+                contentHtml = `<div class="whitespace-pre-wrap">${content}</div>`;
+            } else if (type === 'image') {
+                contentHtml = `
+                    <div class="space-y-3">
+                        <img src="${content}" class="rounded-xl border border-slate-200 max-w-full shadow-sm">
+                        <div class="flex justify-end">
+                            <a href="${content}" download="image.png" class="text-xs bg-slate-100 p-2 rounded-lg hover:bg-slate-200 transition-colors">
+                                <i class="fas fa-download mr-1"></i> Download
+                            </a>
+                        </div>
+                    </div>`;
+            } else if (type === 'audio') {
+                contentHtml = `<audio controls src="${content}" class="h-10 w-full max-w-[240px]"></audio>`;
+            }
+
+            div.innerHTML = `
+                <div class="w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 shadow-sm ${isUser ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600'}">
+                    <i class="fas ${isUser ? 'fa-user' : 'fa-robot'}"></i>
+                </div>
+                <div class="max-w-[85%] space-y-1 ${isUser ? 'text-right' : ''}">
+                    <div class="inline-block p-4 rounded-2xl shadow-sm text-sm leading-relaxed ${isUser ? 'bg-indigo-600 text-white chat-bubble-user' : 'bg-white border border-slate-100 chat-bubble-ai text-slate-800'}">
+                        ${contentHtml}
+                    </div>
+                </div>
+            `;
+            messagesContainer.appendChild(div);
+            chatWindow.scrollTop = chatWindow.scrollHeight;
+        }
+
+        function renderLoader() {
+            const div = document.createElement('div');
+            div.id = 'ai-loader';
+            div.className = 'flex gap-4';
+            div.innerHTML = `
+                <div class="w-10 h-10 rounded-2xl bg-slate-100 flex items-center justify-center shrink-0">
+                    <i class="fas fa-robot text-slate-400"></i>
+                </div>
+                <div class="bg-white border border-slate-100 p-4 rounded-2xl rounded-tl-none shadow-sm flex items-center gap-3">
+                    <div class="loader"></div>
+                    <span class="text-sm text-slate-500">Processing...</span>
+                </div>
+            `;
+            messagesContainer.appendChild(div);
+            chatWindow.scrollTop = chatWindow.scrollHeight;
+        }
+
+        chatForm.onsubmit = async (e) => {
+            e.preventDefault();
+            const text = userInput.value.trim();
+            if (!text || isLoading) return;
+
+            if (emptyState) emptyState.remove();
+
+            isLoading = true;
+            renderMessage('user', text);
+            userInput.value = '';
+            renderLoader();
+
+            try {
+                let response;
+                let type = currentMode === 'chat' ? 'text' : currentMode === 'image' ? 'image' : 'audio';
+
+                if (currentMode === 'chat') response = await handleChat(text);
+                else if (currentMode === 'image') response = await handleImage(text);
+                else response = await handleTTS(text);
+
+                document.getElementById('ai-loader').remove();
+                renderMessage('ai', response, type);
+                
+                // Add to history if first message
+                if (messages.length === 0) {
+                    addToHistory(text);
+                }
+                messages.push({ role: 'user', content: text }, { role: 'ai', content: response, type });
+
+            } catch (err) {
+                if (document.getElementById('ai-loader')) document.getElementById('ai-loader').remove();
+                renderMessage('ai', "Sorry, I encountered an error: " + err.message);
+            } finally {
+                isLoading = false;
+            }
+        };
+
+        function addToHistory(title) {
+            const id = Date.now();
+            const div = document.createElement('button');
+            div.className = "w-full text-left p-3 rounded-xl text-sm transition-all hover:bg-slate-100 flex items-center gap-3 text-slate-600";
+            div.innerHTML = `<i class="fas fa-history text-xs opacity-50"></i> <span class="truncate">${title}</span>`;
+            historyList.prepend(div);
+        }
+
+        document.getElementById('new-chat-btn').onclick = () => {
+            messagesContainer.innerHTML = '';
+            messages = [];
+            document.location.reload(); // Simple reset
+        };
+    </script>
+</body>
+</html>
